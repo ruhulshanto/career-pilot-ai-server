@@ -88,9 +88,9 @@ const envSchema = z
     SMTP_USER: optionalEnv(normalizeString(z.string().email())),
     SMTP_PASS: optionalEnv(normalizeString(z.string().min(1))),
     AI_PROVIDER: normalizeString(z.enum(['groq'])).default('groq'),
-    GROQ_MODEL: normalizeString(z.string()).default('llama-3.1-8b-instant'),
+    GROQ_MODEL: normalizeString(z.string()).default('openai/gpt-oss-20b'),
     GROQ_API_KEY: optionalEnv(normalizeString(z.string())),
-    CHATBOT_GROQ_MODEL: normalizeString(z.string()).default('llama-3.1-8b-instant'),
+    CHATBOT_GROQ_MODEL: normalizeString(z.string()).default('openai/gpt-oss-20b'),
     CHATBOT_GROQ_API_KEY: optionalEnv(normalizeString(z.string())),
     STORAGE_PROVIDER: normalizeString(
       z.enum(['local', 's3', 'cloudinary', 'supabase'])

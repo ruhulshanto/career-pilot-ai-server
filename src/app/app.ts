@@ -9,7 +9,6 @@ import cors from 'cors';
 
 import '@ai/prompts/interview.prompts.js';
 import '@ai/prompts/roadmap.prompts.js';
-import '@ai/prompts/chatbot.prompts.js';
 import '@ai/prompts/resume.prompts.js';
 import appRoutes from '@/app/routes.js';
 import { env } from '@/config/env.js';

@@ -7,6 +7,7 @@ import { emailService } from '@shared/email/email.service.js';
 import { EmailDeliveryError } from '@shared/email/email.types.js';
 import { env } from '@config/env.js';
 import { logger } from '@/logging/logger.js';
+import { normalizeAvatarUrl } from '@shared/storage/avatar-url.js';
 
 type AuthRequestContext = {
   userAgent?: string;
@@ -36,8 +37,14 @@ const toEmailApiError = (error: unknown): never => {
   });
 };
 
-const sanitizeUser = <T extends { passwordHash?: string }>(user: T) => {
+const sanitizeUser = <T extends { passwordHash?: string; avatarUrl?: string | null }>(user: T) => {
   const { passwordHash: _passwordHash, ...safeUser } = user;
+  if ('avatarUrl' in safeUser) {
+    return {
+      ...safeUser,
+      avatarUrl: normalizeAvatarUrl(safeUser.avatarUrl)
+    };
+  }
   return safeUser;
 };
 
@@ -192,7 +199,7 @@ export const authService = {
       throw new ApiError(404, 'User not found');
     }
 
-    return user;
+    return sanitizeUser(user);
   },
 
   async issueTokens({

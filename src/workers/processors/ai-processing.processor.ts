@@ -11,17 +11,14 @@ import type { JobProcessor } from '@queues/types.js';
 import { interviewsRepository } from '@modules/interviews/repositories/interviews.repository.js';
 import { roadmapRepository } from '@modules/roadmap/repositories/roadmap.repository.js';
 import { notificationsService } from '@modules/notifications/services/notifications.service.js';
-import { chatbotRepository } from '@modules/chatbot/repositories/chatbot.repository.js';
 import { dashboardCacheService } from '@modules/dashboard/services/dashboard-cache.service.js';
 import { InterviewAiService } from '@modules/interviews/services/interview-ai.service.js';
 import { RoadmapAiService } from '@modules/roadmap/services/roadmap-ai.service.js';
-import { ChatbotAiService } from '@modules/chatbot/services/chatbot-ai.service.js';
 import { addJobWithContext, createSafeJobId, getAnalyticsQueue } from '@queues/index.js';
 import { InterviewStatus, NotificationType, ProcessingStatus } from '@prisma/client';
 
 const interviewAiService = new InterviewAiService();
 const roadmapAiService = new RoadmapAiService();
-const chatbotAiService = new ChatbotAiService();
 const MAX_ROADMAP_AI_RETRY_COUNT = 3;
 const INTERVIEW_STATUS_IN_PROGRESS = InterviewStatus.IN_PROGRESS;
 
@@ -387,37 +384,6 @@ export const aiProcessingProcessor: JobProcessor = async (job) => {
         await dashboardCacheService.invalidate(userId);
         throw error;
       }
-    }
-
-    if (task === 'generate-chatbot-response') {
-      const { sessionId, userId, userMessage, context } = data as {
-        sessionId: string;
-        userId: string;
-        userMessage: string;
-        context: any;
-      };
-
-      const aiResponse = await chatbotAiService.generateResponse(
-        userMessage,
-        sessionId,
-        context
-      );
-
-      // Use the chatbot service to handle the response
-      const { chatbotService } =
-        await import('@modules/chatbot/services/chatbot.service.js');
-      await chatbotService.handleAiResponse(sessionId, userId, aiResponse);
-      await dashboardCacheService.invalidate(userId);
-
-      return {
-        success: true,
-        data: {
-          sessionId,
-          messageId: aiResponse.messageId,
-          content: aiResponse.content
-        },
-        metadata: { task, processingTime: 0 }
-      };
     }
 
     logger.warn(

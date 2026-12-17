@@ -306,7 +306,7 @@ export const notificationsService = {
         type: NotificationType.SYSTEM,
         title: 'Weekly mentoring plan',
         message: `${user.firstName}, your next best move is: ${context.nextAction.label}.`,
-        actionLink: '/dashboard/user/chat',
+        actionLink: context.nextAction.href || '/dashboard/user/roadmap',
         metadata: {
           readiness: context.readiness,
           nextAction: context.nextAction,

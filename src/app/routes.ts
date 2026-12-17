@@ -2,7 +2,6 @@
 import adminRoutes from '@modules/admin/routes/admin.routes.js';
 import analyticsRoutes from '@modules/analytics/routes/analytics.routes.js';
 import authRoutes from '@modules/auth/routes/auth.routes.js';
-import chatbotRoutes from '@modules/chatbot/routes/chatbot.routes.js';
 import careerRoutes from '@modules/career/routes/career-context.routes.js';
 import dashboardRoutes from '@modules/dashboard/routes/dashboard.routes.js';
 import interviewsRoutes from '@modules/interviews/routes/interviews.routes.js';
@@ -50,7 +49,6 @@ router.use('/dashboard', dashboardRoutes);
 router.use('/resume', resumesRoutes);
 router.use('/roadmap', roadmapRoutes);
 router.use('/interviews', interviewsRoutes);
-router.use('/chatbot', chatbotRoutes);
 router.use('/career', careerRoutes);
 router.use('/jobs', jobsRoutes);
 router.use('/mentor', mentorRoutes);

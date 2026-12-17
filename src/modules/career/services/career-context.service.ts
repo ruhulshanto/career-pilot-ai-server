@@ -278,9 +278,9 @@ const buildNextAction = (
   }
 
   return {
-    label: 'Ask the career mentor for your weekly plan',
-    href: '/dashboard/user/chat',
-    reason: 'Your mentor can turn your progress into a concrete action plan.'
+    label: 'Explore matched job recommendations',
+    href: '/dashboard/user/jobs',
+    reason: 'Review job roles tailored to your CV analysis and roadmap progress.'
   };
 };
 

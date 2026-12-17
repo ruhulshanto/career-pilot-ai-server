@@ -100,6 +100,28 @@ export const updateAdminUserStatus = asyncHandler(
   }
 );
 
+const ACTIVITY_STREAMS = ['users', 'ai', 'failures', 'notifications'] as const;
+type ActivityStreamType = (typeof ACTIVITY_STREAMS)[number];
+
+export const getAdminActivityStreams = asyncHandler(
+  async (req: Request, res: Response) => {
+    const rawStream = String(req.query.stream ?? 'users');
+    const stream: ActivityStreamType = ACTIVITY_STREAMS.includes(
+      rawStream as ActivityStreamType
+    )
+      ? (rawStream as ActivityStreamType)
+      : 'users';
+    const page = Math.max(1, parseInt(req.query.page as string, 10) || 1);
+    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit as string, 10) || 10));
+
+    const result = await adminService.getActivityStream({ stream, page, limit });
+
+    res
+      .status(StatusCodes.OK)
+      .json(apiResponse('Admin activity stream fetched successfully', result));
+  }
+);
+
 export const retryFailedQueueJobs = asyncHandler(
   async (req: Request, res: Response) => {
     const result = await adminService.retryFailedJobs(

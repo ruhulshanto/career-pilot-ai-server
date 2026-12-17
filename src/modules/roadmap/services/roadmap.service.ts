@@ -68,6 +68,192 @@ const getRoadmapRetryMetadata = (
   };
 };
 
+const asStringArray = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+    : [];
+
+const normalizeSkillPriority = (value: unknown): RoadmapSkill['priority'] => {
+  const normalized = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  if (normalized === 'critical') return 'critical';
+  if (normalized === 'high') return 'high';
+  if (normalized === 'low') return 'low';
+  return 'medium';
+};
+
+const normalizeSkillStatus = (value: unknown): RoadmapSkill['status'] => {
+  const normalized = typeof value === 'string' ? value.trim().toLowerCase().replace(/_/g, '-') : '';
+  if (normalized === 'proficient') return 'proficient';
+  if (normalized === 'practicing') return 'practicing';
+  if (normalized === 'learning') return 'learning';
+  return 'not-started';
+};
+
+const normalizeMilestoneStatus = (value: unknown): RoadmapMilestone['status'] => {
+  const normalized = typeof value === 'string' ? value.trim().toLowerCase().replace(/_/g, '-') : '';
+  if (normalized === 'completed') return 'completed';
+  if (normalized === 'in-progress') return 'in-progress';
+  return 'pending';
+};
+
+const normalizeRoadmapSkills = (roadmap: any): RoadmapSkill[] => {
+  const fallbackCurrentLevel = roadmap.currentLevel || 'Beginner';
+  const toSkill = (raw: unknown): RoadmapSkill | null => {
+    if (typeof raw === 'string') {
+      const name = raw.trim();
+      if (!name) return null;
+      return {
+        name,
+        category: 'Core',
+        currentLevel: fallbackCurrentLevel,
+        targetLevel: 'Proficient',
+        priority: 'medium',
+        progress: 0,
+        status: 'not-started'
+      };
+    }
+
+    if (!raw || typeof raw !== 'object') return null;
+    const item = raw as Record<string, unknown>;
+    const nameCandidate = item.name ?? item.skill ?? item.title;
+    const name = typeof nameCandidate === 'string' ? nameCandidate.trim() : '';
+    if (!name) return null;
+
+    const progress =
+      typeof item.progress === 'number' && Number.isFinite(item.progress)
+        ? Math.max(0, Math.min(100, Math.round(item.progress)))
+        : 0;
+
+    return {
+      name,
+      category:
+        typeof item.category === 'string' && item.category.trim()
+          ? item.category.trim()
+          : 'Core',
+      currentLevel:
+        typeof item.currentLevel === 'string' && item.currentLevel.trim()
+          ? item.currentLevel.trim()
+          : fallbackCurrentLevel,
+      targetLevel:
+        typeof item.targetLevel === 'string' && item.targetLevel.trim()
+          ? item.targetLevel.trim()
+          : 'Proficient',
+      priority: normalizeSkillPriority(item.priority ?? item.importance),
+      progress,
+      status: normalizeSkillStatus(item.status)
+    };
+  };
+
+  const merged = new Map<string, RoadmapSkill>();
+  for (const record of asArray<unknown>(roadmap.skillRecords)) {
+    const skill = toSkill(record);
+    if (skill) merged.set(skill.name.toLowerCase(), skill);
+  }
+  for (const item of asArray<unknown>(roadmap.skills)) {
+    const skill = toSkill(item);
+    if (skill && !merged.has(skill.name.toLowerCase())) {
+      merged.set(skill.name.toLowerCase(), skill);
+    }
+  }
+
+  return Array.from(merged.values());
+};
+
+const normalizeRoadmapMilestones = (roadmap: any): RoadmapMilestone[] => {
+  const rawRecords = asArray<Record<string, unknown>>(roadmap.milestoneRecords);
+  const rawJson = asArray<Record<string, unknown>>(roadmap.milestones);
+  const source = rawRecords.length >= rawJson.length && rawRecords.length > 0 ? rawRecords : rawJson;
+
+  return source.map((item, index) => {
+    const fallbackRecord = rawRecords[index];
+    const fallbackJson = rawJson[index];
+    const status = normalizeMilestoneStatus(item.status ?? fallbackJson?.status);
+    const rawProgress = item.progress ?? fallbackRecord?.progress ?? fallbackJson?.progress;
+    const progress =
+      typeof rawProgress === 'number' && Number.isFinite(rawProgress)
+        ? Math.max(0, Math.min(100, Math.round(rawProgress)))
+        : status === 'completed'
+          ? 100
+          : status === 'in-progress'
+            ? 50
+            : 0;
+
+    const title =
+      (typeof item.title === 'string' && item.title.trim()) ||
+      (typeof fallbackJson?.title === 'string' && fallbackJson.title.trim()) ||
+      `Milestone ${index + 1}`;
+
+    return {
+      id:
+        (typeof item.id === 'string' && item.id) ||
+        (typeof fallbackRecord?.id === 'string' && fallbackRecord.id) ||
+        `milestone-${index + 1}`,
+      title,
+      description:
+        (typeof item.description === 'string' && item.description) ||
+        (typeof fallbackRecord?.description === 'string' && fallbackRecord.description) ||
+        '',
+      durationWeeks:
+        typeof (item.durationWeeks ?? fallbackRecord?.durationWeeks) === 'number'
+          ? Number(item.durationWeeks ?? fallbackRecord?.durationWeeks)
+          : 2,
+      requiredSkills: asStringArray(item.requiredSkills ?? fallbackJson?.requiredSkills),
+      recommendedResources: asStringArray(
+        item.recommendedResources ?? item.resources ?? fallbackJson?.recommendedResources
+      ),
+      projectSuggestions: asStringArray(
+        item.projectSuggestions ?? item.projectIdeas ?? fallbackJson?.projectSuggestions
+      ),
+      successCriteria: asStringArray(item.successCriteria ?? fallbackJson?.successCriteria),
+      progress,
+      status
+    };
+  });
+};
+
+const normalizeRoadmapProjects = (roadmap: any): RoadmapProject[] => {
+  const toProject = (raw: unknown): RoadmapProject | null => {
+    if (!raw || typeof raw !== 'object') return null;
+    const item = raw as Record<string, unknown>;
+    const title = typeof item.title === 'string' ? item.title.trim() : '';
+    if (!title) return null;
+
+    return {
+      title,
+      description:
+        (typeof item.description === 'string' && item.description.trim()) ||
+        (typeof item.summary === 'string' && item.summary.trim()) ||
+        '',
+      difficulty:
+        typeof item.difficulty === 'string' && item.difficulty.trim()
+          ? item.difficulty.trim()
+          : 'Intermediate',
+      estimatedWeeks:
+        typeof item.estimatedWeeks === 'number' && Number.isFinite(item.estimatedWeeks)
+          ? Math.max(1, Math.round(item.estimatedWeeks))
+          : 2,
+      technologies: asStringArray(item.technologies),
+      skillsDemonstrated: asStringArray(item.skillsDemonstrated),
+      portfolioValue:
+        typeof item.portfolioValue === 'string' ? item.portfolioValue.trim() : ''
+    };
+  };
+
+  const merged = new Map<string, RoadmapProject>();
+  for (const record of asArray<unknown>(roadmap.projectRecords)) {
+    const project = toProject(record);
+    if (project) merged.set(project.title.toLowerCase(), project);
+  }
+  for (const item of asArray<unknown>(roadmap.projects)) {
+    const project = toProject(item);
+    if (project && !merged.has(project.title.toLowerCase())) {
+      merged.set(project.title.toLowerCase(), project);
+    }
+  }
+
+  return Array.from(merged.values());
+};
+
 const mapRoadmap = (roadmap: any): RoadmapResponse => ({
   id: roadmap.id,
   userId: roadmap.userId,
@@ -82,9 +268,9 @@ const mapRoadmap = (roadmap: any): RoadmapResponse => ({
   sourceResumeId: roadmap.sourceResumeId ?? undefined,
   regeneratedFromId: roadmap.regeneratedFromId ?? undefined,
   status: roadmap.status,
-  milestones: asArray<RoadmapMilestone>(roadmap.milestones),
-  skills: asArray<RoadmapSkill>(roadmap.skills),
-  projects: asArray<RoadmapProject>(roadmap.projects),
+  milestones: normalizeRoadmapMilestones(roadmap),
+  skills: normalizeRoadmapSkills(roadmap),
+  projects: normalizeRoadmapProjects(roadmap),
   certifications: asArray<string>(roadmap.certifications),
   learningRecommendations: asArray<string>(roadmap.learningRecommendations),
   timeline: (roadmap.timeline ?? { phases: [], recommendations: [] }) as RoadmapTimeline,

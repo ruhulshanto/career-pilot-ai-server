@@ -1,6 +1,7 @@
 import { usersRepository } from '@modules/users/repositories/users.repository.js';
 import { ApiError } from '@shared/errors/api-error.js';
 import { Prisma } from '@prisma/client';
+import { normalizeAvatarUrl, withNormalizedAvatarUrl } from '@shared/storage/avatar-url.js';
 import type { UpdateUserProfilePayload } from '../types/users.types.js';
 
 const asStringArray = (value: unknown): string[] => {
@@ -174,7 +175,7 @@ const mapPortfolio = async (user: any) => {
       firstName: user.firstName,
       lastName: user.lastName,
       email: user.showEmail ? user.email : undefined,
-      avatarUrl: user.avatarUrl,
+      avatarUrl: normalizeAvatarUrl(user.avatarUrl),
       headline: user.headline,
       bio: user.bio,
       targetRole: user.targetRole ?? roadmap?.targetRole,
@@ -244,13 +245,13 @@ export const usersService = {
       throw new ApiError(404, 'User not found');
     }
 
-    return user;
+    return withNormalizedAvatarUrl(user);
   },
 
   async updateProfile(userId: string, payload: UpdateUserProfilePayload) {
     try {
       const user = await usersRepository.updateProfile(userId, payload);
-      return user;
+      return withNormalizedAvatarUrl(user);
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&

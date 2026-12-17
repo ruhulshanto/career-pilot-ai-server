@@ -2,7 +2,7 @@
 import { usersService } from '@modules/users/services/users.service.js';
 import { apiErrorResponse, apiResponse } from '@shared/responses/api-response.js';
 import { asyncHandler } from '@shared/utils/async-handler.js';
-import { env } from '@config/env.js';
+import { buildPublicUploadUrl } from '@shared/storage/avatar-url.js';
 import type { Request, Response } from 'express';
 
 export const getMyProfile = asyncHandler(async (req: Request, res: Response) => {
@@ -23,10 +23,7 @@ export const uploadProfilePhoto = asyncHandler(async (req: Request, res: Respons
     return;
   }
 
-  const uploadBaseUrl =
-    env.UPLOAD_PUBLIC_BASE_URL?.replace(/\/$/, '') ??
-    `${req.protocol}://${req.get('host')}`;
-  const avatarUrl = `${uploadBaseUrl}/uploads/profile-photos/${req.file.filename}`;
+  const avatarUrl = buildPublicUploadUrl(`/uploads/profile-photos/${req.file.filename}`);
   const profile = await usersService.updateProfile(req.user!.id, { avatarUrl });
   res.json(apiResponse('Profile photo uploaded successfully', profile));
 });

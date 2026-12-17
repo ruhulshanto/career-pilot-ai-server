@@ -266,8 +266,8 @@ const buildDashboardInsights = (
       title: 'Career readiness is strong',
       description:
         'Your resume, roadmap, interview, and job signals are collectively trending toward launch readiness.',
-      actionLabel: 'Ask CareerAI',
-      actionLink: '/dashboard/user/chat',
+      actionLabel: 'Explore matched jobs',
+      actionLink: '/dashboard/user/jobs',
       source: 'ai'
     });
   }
@@ -339,7 +339,7 @@ const buildReminderCards = (
               ? 'Ask your mentor for a focused plan to raise readiness this week.'
               : "Ask your mentor to turn your progress into next week's action plan.",
           actionLabel: 'Open mentor',
-          actionLink: '/dashboard/user/chat',
+          actionLink: '/dashboard/user/mentor',
           metadata: { careerReadiness }
         }
       : {

@@ -1,5 +1,6 @@
 import { prisma } from '@config/prisma.js';
 import { ProcessingStatus } from '@prisma/client';
+import { withNormalizedAvatarUrl } from '@shared/storage/avatar-url.js';
 
 const daysAgo = (days: number) => {
   const date = new Date();
@@ -241,7 +242,7 @@ export const adminRepository = {
       })
     ]);
 
-    return { total, users, page, limit };
+    return { total, users: users.map(withNormalizedAvatarUrl), page, limit };
   },
 
   async getUserDetail(id: string) {
@@ -285,7 +286,7 @@ export const adminRepository = {
     });
 
     return {
-      ...user,
+      ...withNormalizedAvatarUrl(user),
       aiUsage: {
         totalRequests: aiUsage._count._all,
         totalTokens: (aiUsage._sum.promptTokens ?? 0) + (aiUsage._sum.completionTokens ?? 0)
@@ -406,6 +407,112 @@ export const adminRepository = {
         }
       }
     });
+  },
+
+  async getActivityStream(params: {
+    stream: 'users' | 'ai' | 'failures' | 'notifications';
+    page: number;
+    limit: number;
+  }) {
+    const { stream, page, limit } = params;
+    const skip = (page - 1) * limit;
+
+    if (stream === 'users') {
+      const [total, items] = await Promise.all([
+        prisma.user.count({ where: { deletedAt: null } }),
+        prisma.user.findMany({
+          where: { deletedAt: null },
+          orderBy: { createdAt: 'desc' },
+          skip,
+          take: limit,
+          select: {
+            id: true,
+            email: true,
+            username: true,
+            firstName: true,
+            lastName: true,
+            role: true,
+            emailVerifiedAt: true,
+            createdAt: true
+          }
+        })
+      ]);
+      return { stream, total, page, limit, items };
+    }
+
+    if (stream === 'ai') {
+      const [total, items] = await Promise.all([
+        prisma.aiFeedback.count(),
+        prisma.aiFeedback.findMany({
+          orderBy: { createdAt: 'desc' },
+          skip,
+          take: limit,
+          select: {
+            id: true,
+            type: true,
+            provider: true,
+            status: true,
+            score: true,
+            promptTokens: true,
+            completionTokens: true,
+            createdAt: true
+          }
+        })
+      ]);
+      return { stream, total, page, limit, items };
+    }
+
+    if (stream === 'failures') {
+      const where = { status: ProcessingStatus.FAILED };
+      const [total, items] = await Promise.all([
+        prisma.aiFeedback.count({ where }),
+        prisma.aiFeedback.findMany({
+          where,
+          orderBy: { createdAt: 'desc' },
+          skip,
+          take: limit,
+          select: {
+            id: true,
+            type: true,
+            provider: true,
+            errorMessage: true,
+            createdAt: true,
+            user: {
+              select: {
+                email: true,
+                username: true
+              }
+            }
+          }
+        })
+      ]);
+      return { stream, total, page, limit, items };
+    }
+
+    const where = { deletedAt: null };
+    const [total, items] = await Promise.all([
+      prisma.notification.count({ where }),
+      prisma.notification.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+        select: {
+          id: true,
+          type: true,
+          status: true,
+          title: true,
+          createdAt: true,
+          user: {
+            select: {
+              email: true,
+              username: true
+            }
+          }
+        }
+      })
+    ]);
+    return { stream, total, page, limit, items };
   },
 
   async pingDatabase() {

@@ -73,7 +73,48 @@ export class InterviewAiService extends BaseAiService {
         InterviewQuestionsSchema
       );
 
-      return response.questions.slice(0, normalizedQuestionCount);
+      const seenPrompts = new Set<string>();
+      const uniqueQuestions: InterviewQuestionPayload[] = [];
+      for (const item of response.questions) {
+        const prompt = item.prompt.trim();
+        const normalizedKey = prompt.toLowerCase();
+        if (!prompt || seenPrompts.has(normalizedKey)) {
+          continue;
+        }
+        seenPrompts.add(normalizedKey);
+        uniqueQuestions.push({
+          questionId: item.questionId || `q-${uniqueQuestions.length + 1}`,
+          prompt
+        });
+        if (uniqueQuestions.length >= normalizedQuestionCount) {
+          break;
+        }
+      }
+
+      if (uniqueQuestions.length < normalizedQuestionCount) {
+        const fallbackPool = this.createFallbackQuestions(
+          title,
+          roleTarget,
+          level,
+          MAX_QUESTION_COUNT
+        );
+        for (const fallback of fallbackPool) {
+          if (uniqueQuestions.length >= normalizedQuestionCount) {
+            break;
+          }
+          const normalizedKey = fallback.prompt.trim().toLowerCase();
+          if (seenPrompts.has(normalizedKey)) {
+            continue;
+          }
+          seenPrompts.add(normalizedKey);
+          uniqueQuestions.push({
+            questionId: `q-${uniqueQuestions.length + 1}`,
+            prompt: fallback.prompt
+          });
+        }
+      }
+
+      return uniqueQuestions.slice(0, normalizedQuestionCount);
     } catch (error) {
       logger.warn(
         { error, title, roleTarget },
@@ -131,15 +172,31 @@ export class InterviewAiService extends BaseAiService {
   }
 
   private createFallbackQuestions(
-    title: string,
+    _title: string,
     roleTarget: string,
     level: string | undefined,
     questionCount: number
   ): InterviewQuestionPayload[] {
     const normalizedLevel = level ? `${level} level` : 'general level';
+    const role = roleTarget.trim() || 'this role';
+    const templates = [
+      `Walk through a complex technical or analytical problem you solved as a ${role} at a ${normalizedLevel}, including the root cause, trade-offs, and measurable impact.`,
+      `How do you design an end-to-end architecture or workflow for a new ${role} initiative while balancing reliability, maintainability, and delivery speed?`,
+      `Describe a time when metrics, logs, or production data unexpectedly degraded. How did you investigate the anomaly and prevent it from recurring?`,
+      `Tell me about a high-stakes disagreement you had with a teammate or stakeholder over a ${role} decision. How did you align on the right path forward?`,
+      `What key performance indicators or quality benchmarks do you track to evaluate success in a ${role} project, and how do you act on them?`,
+      `Describe a situation where requirements were ambiguous or changed mid-project. How did you scope the deliverables and keep execution on track?`,
+      `How do you approach testing, validation, and risk mitigation before shipping a major ${role} change?`,
+      `Share an example where you had to optimize a slow, manual, or error-prone process into a scalable solution. What measurable improvement did you achieve?`,
+      `Tell me about a time a project or release fell short of expectations. What did you learn, and what concrete safeguards did you put in place afterward?`,
+      `How do you prioritize competing requests from product, engineering, or leadership when timelines and resources are constrained?`,
+      `Explain a complex ${role} concept or technical trade-off to a non-technical stakeholder. How do you ensure clear understanding and buy-in?`,
+      `What tools, automation, or best practices do you rely on most in day-to-day ${role} work at a ${normalizedLevel}, and why?`
+    ];
+
     return Array.from({ length: questionCount }, (_, index) => ({
       questionId: `q-${index + 1}`,
-      prompt: `Describe a scenario in which you demonstrated strong ${roleTarget} skills for a ${title} interview at a ${normalizedLevel}.`
+      prompt: templates[index % templates.length]
     }));
   }
 

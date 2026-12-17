@@ -76,6 +76,14 @@ export const adminService = {
     return user;
   },
 
+  async getActivityStream(params: {
+    stream: 'users' | 'ai' | 'failures' | 'notifications';
+    page: number;
+    limit: number;
+  }) {
+    return adminRepository.getActivityStream(params);
+  },
+
   async retryFailedJobs(queueName: QueueName, limit?: number) {
     return systemHealthService.retryFailedJobs(queueName, limit);
   }

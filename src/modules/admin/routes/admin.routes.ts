@@ -6,6 +6,7 @@ import {
   getAdminUsers,
   getAdminUserDetail,
   getAdminUserActivity,
+  getAdminActivityStreams,
   updateAdminUserStatus,
   retryFailedQueueJobs
 } from '@modules/admin/controllers/admin.controller.js';
@@ -17,6 +18,7 @@ router.use(authenticate, authorize('ADMIN'));
 router.get('/dashboard', getAdminDashboard);
 router.get('/system', getAdminSystem);
 router.get('/users', getAdminUsers);
+router.get('/activity-streams', getAdminActivityStreams);
 router.get('/users/:id', getAdminUserDetail);
 router.get('/users/:id/activity', getAdminUserActivity);
 router.patch('/users/:id/suspend', updateAdminUserStatus);
